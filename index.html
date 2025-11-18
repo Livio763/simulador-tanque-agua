@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Simulador: Tanque de Agua</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Simulador: Dinámica de Volumen en Tanque de Agua</h1>
+      <p class="subtitle">Modelo basado en la ecuación diferencial: dV/dt = Q<sub>in</sub> – k·V</p>
+    </header>
+
+  <div class="main-content">
+      <!-- Columna 1: Escenarios prácticos -->
+      <div style="display: flex; flex-direction: column; min-width: 200px; max-width: 220px; align-items: stretch;">
+        <div class="panel scenario-panel">
+          <h3 style="text-align:center; font-size:1.15rem; margin-bottom:10px;">Escenarios prácticos</h3>
+          <button class="scenario-btn" data-scenario="1" title="Entrada (bomba) sobredimensionada en tanque doméstico: Veq > Vmax ⇒ sobrellenado inevitable">Sobrellenado bomba doméstica</button>
+          <button class="scenario-btn" data-scenario="2" title="Proceso industrial con demanda intensa: k alto reduce el equilibrio a un nivel bajo">Alto consumo industrial</button>
+          <button class="scenario-btn" data-scenario="3" title="Tanque auxiliar subdimensionado: capacidad física menor que equilibrio teórico">Tanque auxiliar insuficiente</button>
+          <button class="scenario-btn" data-scenario="4" title="Sistema regulado (riego/llenado controlado) con equilibrio seguro y dentro de capacidad">Equilibrio regulado seguro</button>
+        </div>
+      </div>
+      <!-- Columna 2: Tanque y parámetros en la misma fila -->
+      <div style="display: flex; flex-direction: row; gap: 60px; min-width: 600px; max-width: 900px; align-items: flex-start;">
+  <div class="panel" style="min-width: 360px; max-width: 420px;">
+          <h3 style="text-align: center; margin-bottom: 16px; font-size: 1.3rem;">Tanque de Agua</h3>
+          <div id="tank-container">
+            <div id="water" style="height: 20%;"></div>
+          </div>
+          <p id="volume-display" style="text-align: center; margin-top: 10px; font-weight: bold; font-size: 1.2rem;">
+            Volumen actual: <span id="current-volume">20</span> m³
+          </p>
+          <p id="overflow-warning" style="text-align: center; color: red; font-weight: bold; display: none; font-size: 1.1rem;">
+            ⚠️ ¡El tanque se está desbordando!
+          </p>
+        </div>
+  <div class="panel controls" style="min-width: 320px; max-width: 420px;">
+          <h3 style="font-size: 1.3rem;">Parámetros del Sistema</h3>
+          <div class="control-group">
+            <label for="Qin">Caudal de entrada, Q<sub>in</sub> (m³/h)</label>
+            <input type="range" id="Qin" min="0" max="50" step="0.5" value="12">
+            <div class="value-display"><span id="Qin-value">12</span> m³/h</div>
+          </div>
+          <div class="control-group">
+            <label for="k">Constante de consumo, k (h⁻¹)</label>
+            <input type="range" id="k" min="0.01" max="1" step="0.01" value="0.2">
+            <div class="value-display"><span id="k-value">0.2</span> h⁻¹</div>
+          </div>
+          <div class="control-group">
+            <label for="V0">Volumen inicial, V<sub>0</sub> (m³)</label>
+            <input type="range" id="V0" min="0" max="100" step="1" value="20">
+            <div class="value-display"><span id="V0-value">20</span> m³</div>
+          </div>
+          <div class="control-group">
+            <label for="Vmax">Capacidad del tanque, V<sub>max</sub> (m³)</label>
+            <input type="range" id="Vmax" min="10" max="150" step="1" value="80">
+            <div class="value-display"><span id="Vmax-value">80</span> m³</div>
+          </div>
+          <div class="buttons">
+            <button id="play-btn">▶️ Reproducir</button>
+            <button id="reset-btn" class="secondary">🔄 Reiniciar</button>
+          </div>
+          <div class="indicators">
+            <div class="indicator">
+              <div>Equilibrio</div>
+              <div class="indicator-value" id="Veq-display">60</div>
+              <div>m³</div>
+            </div>
+            <div class="indicator">
+              <div>Tiempo</div>
+              <div class="indicator-value" id="time-display">0.0</div>
+              <div>h</div>
+            </div>
+          </div>
+          <div class="verification" id="verification-box">
+            <strong>Verificación:</strong> <span id="verification-text">Listo para simular.</span>
+          </div>
+        </div>
+      </div>
+      <!-- Columna 3: Gráfica y ecuaciones -->
+      <div class="panel graph" style="flex:1; min-width:420px; max-width:700px;">
+        <h3 style="font-size: 1.3rem;">Comportamiento del Volumen en el Tiempo</h3>
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+          <button id="open-chart-btn" class="secondary">Abrir gráfica en nueva pestaña</button>
+          <small style="color:#666; font-size: 1rem;">(la gráfica se abrirá en una nueva pestaña)</small>
+        </div>
+        <!-- Display de ecuaciones en tiempo real -->
+        <div id="equations-display" style="background:#f9f9f9; border:1px solid #ddd; border-radius:4px; padding:16px; font-family:monospace; font-size:1.1rem; line-height:1.8;">
+          <div style="color:#888;">Las ecuaciones se mostrarán aquí cuando inicies la simulación.</div>
+        </div>
+        <!-- Conclusión del escenario -->
+        <div id="scenario-conclusion" style="margin-top:14px; background:#f3fbf4; border:1px solid #cfe9d1; border-left:4px solid #28a745; border-radius:6px; padding:14px; font-size:1.05rem; line-height:1.6; display:none;">
+          <!-- Se llenará dinámicamente -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lógica movida a main.js -->
+  <script src="main.js"></script>
+</body>
+</html>

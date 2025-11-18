@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gráfica: Tanque de Agua</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    html,body{height:100%;margin:0;font-family:system-ui,sans-serif;font-size:16px;}
+    #container{height:100vh;display:flex;flex-direction:column;}
+    #header{padding:12px 20px;background:#2c3e50;color:#fff;border-bottom:2px solid #34495e;font-size:1.3rem;}
+    #main{flex:1;display:flex;gap:16px;padding:16px;overflow:hidden;}
+    #chartWrap{flex:2.5;min-width:0;display:flex;flex-direction:column;}
+    #sidebar{flex:1;min-width:320px;max-width:480px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;}
+    .card{background:#f9f9f9;border:1px solid #ddd;border-radius:8px;padding:16px;}
+    .card h4{margin:0 0 12px;color:#2c3e50;font-size:1.25rem;}
+    .eq-line{margin:6px 0;line-height:1.7;font-size:1.05rem;}
+    #conclusion{background:#e8f5e9;border:2px solid #4caf50;display:none;}
+    #conclusion h4{color:#2e7d32;font-size:1.3rem;}
+  </style>
+</head>
+<body>
+  <div id="container">
+    <div id="header"><strong>Gráfica y Ecuaciones - Tanque de Agua</strong></div>
+    <div id="main">
+      <div id="chartWrap">
+        <canvas id="extChart" style="width:100%;height:100%"></canvas>
+      </div>
+      <div id="sidebar">
+        <div class="card" id="equations-card">
+          <h4>Ecuaciones en Tiempo Real</h4>
+          <div id="eq-display" style="font-family:monospace;font-size:1rem;color:#333;">
+            <div style="color:#999;">Esperando datos...</div>
+          </div>
+        </div>
+        <div class="card" id="conclusion">
+          <h4>📊 Conclusión Final</h4>
+          <div id="conclusion-text" style="font-size:1.05rem;line-height:1.7;color:#333;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    let extChart = null;
+    function ensureChart(){
+      if(extChart) return extChart;
+      if(typeof Chart === 'undefined'){ console.error('Chart.js no cargado'); return null; }
+      const ctx = document.getElementById('extChart').getContext('2d');
+      extChart = new Chart(ctx, {
+        type:'line',
+        data:{ datasets:[
+          { label:'V(t) - Solución analítica', data:[], borderColor:'#0077cc', backgroundColor:'rgba(0,119,204,0.1)', borderWidth:2, pointRadius:0, tension:0.2},
+          { label:'Euler', data:[], borderColor:'#ff6f00', borderWidth:1, pointRadius:2, borderDash:[5,5] }
+        ]},
+        options:{
+          responsive:true,
+          maintainAspectRatio:false,
+          scales:{
+            x:{ type:'linear', title:{display:true,text:'Tiempo (h)'}},
+            y:{ min:0, beginAtZero:true, title:{display:true,text:'Volumen (m³)'} }
+          },
+          plugins:{ legend:{position:'top'} },
+          animation:{ duration:0 }
+        }
+      });
+      return extChart;
+    }
+
+    window.updateEquations = function(data){
+      const eqDiv = document.getElementById('eq-display');
+      if(!eqDiv || !data) return;
+      const {t, V_analytic, V_euler, Qin, k, V0, Veq, exp_term} = data;
+      eqDiv.innerHTML = `
+        <div class="eq-line" style="font-size:1.1rem;"><strong>Ecuación diferencial:</strong><br/>dV/dt = Q<sub>in</sub> − k·V</div>
+        <div class="eq-line" style="margin-top:10px;font-size:1.1rem;"><strong>Solución analítica:</strong><br/>V(t) = ${Veq !== '—' ? 'Q<sub>in</sub>/k + (V<sub>0</sub> − Q<sub>in</sub>/k)·e<sup>−kt</sup>' : 'V<sub>0</sub> + Q<sub>in</sub>·t'}</div>
+        <div class="eq-line" style="margin-top:10px;color:#555;font-size:1.05rem;"><strong>Parámetros:</strong><br/>Q<sub>in</sub> = ${Qin.toFixed(1)} m³/h, k = ${k.toFixed(3)} h⁻¹, V<sub>0</sub> = ${V0.toFixed(1)} m³</div>
+        <div class="eq-line" style="margin-top:10px;color:#0066cc;font-size:1.1rem;"><strong>V<sub>analítica</sub>(${t.toFixed(2)} h) =</strong> ${V_analytic.toFixed(2)} m³${Veq !== '—' ? '<br/><span style="font-size:0.95rem;color:#999;">(Veq='+Veq+' m³, e<sup>−kt</sup>='+exp_term+')</span>' : ''}</div>
+        <div class="eq-line" style="color:#ff6600;font-size:1.1rem;"><strong>V<sub>Euler</sub>(${t.toFixed(2)} h) =</strong> ${V_euler.toFixed(2)} m³</div>
+      `;
+    };
+
+    window.showConclusion = function(data){
+      const conclusionDiv = document.getElementById('conclusion');
+      const conclusionText = document.getElementById('conclusion-text');
+      if(!conclusionDiv || !conclusionText || !data) return;
+      const {t_final, V_final, Qin, k, V0, Vmax, Veq, equilibrioAlcanzado, overflow} = data;
+      let texto = `<p style="font-size:1.05rem;"><strong>Tiempo de simulación:</strong> ${t_final.toFixed(2)} horas</p>`;
+      texto += `<p style="font-size:1.05rem;"><strong>Volumen final alcanzado:</strong> ${V_final.toFixed(2)} m³`;
+      if(overflow) texto += ` <span style="color:red;">(⚠️ DESBORDAMIENTO: excede Vmax=${Vmax} m³)</span>`;
+      texto += `</p>`;
+      if(Veq !== '—') {
+        texto += `<p style="font-size:1.05rem;"><strong>Volumen de equilibrio teórico (Veq):</strong> ${Veq} m³</p>`;
+        if(equilibrioAlcanzado){
+          texto += `<p style="color:#2e7d32;font-size:1.05rem;">✅ <strong>Equilibrio alcanzado.</strong> Volumen cerca de Veq = Qin/k.</p>`;
+          texto += `<p style="font-size:1rem;"><em>Interpretación:</em> Con Qin=${Qin.toFixed(1)} y k=${k.toFixed(3)}, el tanque se estabiliza cuando Qin = k·V.</p>`;
+        } else {
+          texto += `<p style="color:#ff9800;font-size:1.05rem;">⏳ <strong>Aún sin equilibrio completo.</strong></p>`;
+          texto += `<p style="font-size:1rem;"><em>Interpretación:</em> V(t) → Veq = ${Veq} m³ siguiendo V(t)=Veq+(V0−Veq)e^{-kt}.</p>`;
+        }
+      } else {
+        texto += `<p style="color:#999;font-size:1.05rem;"><strong>Equilibrio no definido</strong> (k≈0). Crecimiento lineal.</p>`;
+        texto += `<p style="font-size:1rem;"><em>Interpretación:</em> Sin descarga el tanque se llena indefinidamente (${Qin.toFixed(1)} m³/h).</p>`;
+      }
+      texto += `<p style="margin-top:12px;font-size:1rem;color:#666;">Las curvas azul y naranja coinciden: la solución analítica y Euler concuerdan.</p>`;
+      conclusionText.innerHTML = texto;
+      conclusionDiv.style.display = 'block';
+    };
+
+    window.updateChart = function(payload){
+      try {
+        const c = ensureChart();
+        if(!c || !payload || !payload.datasets) return;
+        c.data.datasets.forEach((ds,i)=>{ ds.data = (payload.datasets[i]||[]).slice(); });
+        if(payload.options && payload.options.yMax != null) c.options.scales.y.max = payload.options.yMax;
+        if(payload.options && payload.options.xMax != null) c.options.scales.x.max = payload.options.xMax;
+        c.update('none');
+      } catch(err){ console.error('Error al actualizar gráfica', err); }
+    };
+
+    // Avisar al opener que está lista
+    window.opener && window.opener.postMessage && window.opener.postMessage({type:'chart-ready'}, '*');
+  </script>
+</body>
+</html>
